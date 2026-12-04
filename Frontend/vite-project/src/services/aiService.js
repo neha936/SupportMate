@@ -1,7 +1,10 @@
 import api from './api'
 
 export async function generateDraft(ticketId) {
-  const { data } = await api.post(`/ai/tickets/${ticketId}/draft`)
+  // Draft generation runs multiple LLM calls; allow extra time on cold starts
+  const { data } = await api.post(`/ai/tickets/${ticketId}/draft`, null, {
+    timeout: 180000,
+  })
   return data
 }
 
@@ -21,7 +24,9 @@ export async function updateDraft(draftId, payload) {
 }
 
 export async function regenerateDraft(draftId) {
-  const { data } = await api.post(`/ai/drafts/${draftId}/regenerate`)
+  const { data } = await api.post(`/ai/drafts/${draftId}/regenerate`, null, {
+    timeout: 180000,
+  })
   return data
 }
 

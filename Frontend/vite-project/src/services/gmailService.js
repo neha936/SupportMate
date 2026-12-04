@@ -14,7 +14,9 @@ export const gmailService = {
   },
 
   sync(payload = {}) {
-    return api.post('/gmail/sync', payload).then((res) => res.data)
+    return api
+      .post('/gmail/sync', payload, { timeout: 180000 })
+      .then((res) => res.data)
   },
 
   getSyncHistory(limit = 20) {
