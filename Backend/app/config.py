@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     database_url: str = "sqlite:///./supportmate.db"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    # Always-allowed production origins (comma-separated), independent of CORS_ORIGINS
+    extra_cors_origins: str = "https://support-mate-ruddy.vercel.app"
     frontend_url: str = "http://localhost:5173"
 
     # Google OAuth & Gmail sync settings

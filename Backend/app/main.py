@@ -42,11 +42,11 @@ def create_app() -> FastAPI:
     register_exception_handlers(application)
     application.include_router(api_router, prefix=settings.api_v1_prefix)
 
-    # Allowed origins: explicit CORS_ORIGINS list plus the FRONTEND_URL origin,
-    # so the deployed frontend is always permitted even if CORS_ORIGINS is unset.
+    # Allowed origins: CORS_ORIGINS + EXTRA_CORS_ORIGINS + FRONTEND_URL origin,
+    # so the deployed frontend is always permitted regardless of env overrides.
     cors_origins = {
         origin.strip()
-        for origin in settings.cors_origins.split(",")
+        for origin in (settings.cors_origins + "," + settings.extra_cors_origins).split(",")
         if origin.strip()
     }
     frontend_origin = urlparse(settings.frontend_url)._replace(path="", params="", query="", fragment="").geturl().rstrip("/")
