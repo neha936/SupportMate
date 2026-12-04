@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+venv/
+.venv/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Gmail OAuth tokens & Google client secrets
+Backend/credentials/
+credentials/
+*token*.json
+*client_secret*.json
+client_secrets.json
+
+# Local SQLite databases
+*.db
+*.sqlite
+*.sqlite3

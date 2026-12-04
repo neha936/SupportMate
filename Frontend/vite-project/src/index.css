@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+
+  /* SupportMate AI dark palette */
+  --color-night-950: #080b14;
+  --color-night-900: #0b1020;
+  --color-night-850: #111827;
+  --color-night-800: #151d2f;
+  --color-night-750: #1b2540;
+  --color-night-700: #232f4b;
+  --color-brand-400: #a78bfa;
+  --color-brand-500: #7c3aed;
+  --color-brand-600: #6d28d9;
+  --color-accent-400: #22d3ee;
+  --color-accent-500: #06b6d4;
+}
+
+body {
+  margin: 0;
+  background-color: #080b14;
+  color: #f8fafc;
+}
+
+::selection {
+  background: rgba(124, 58, 237, 0.35);
+}
+
+/* Slim dark scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #232f4b transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #232f4b;
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
