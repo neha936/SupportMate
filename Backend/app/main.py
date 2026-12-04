@@ -2,14 +2,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 
-from app.api.v1.endpoints.gmail import gmail_oauth_callback
 from app.api.v1.router import api_router
 from app.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.database.database import init_db
 from app.dependencies import get_gmail_sync_service
-from app.schemas.gmail_schema import GmailCallbackResponse
 from app.services.gmail_sync_service import GmailSyncService
 from app.workers.gmail_sync_worker import GmailSyncWorker
 
@@ -53,13 +52,26 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    @application.get("/auth/google/callback", response_model=GmailCallbackResponse, tags=["Gmail"])
+    def _frontend_redirect(params: str) -> RedirectResponse:
+        base = settings.frontend_url.rstrip("/")
+        return RedirectResponse(url=f"{base}/gmail{params}", status_code=302)
+
+    @application.get("/auth/google/callback", tags=["Gmail"])
     def google_oauth_callback_alias(
         code: str | None = Query(default=None),
         error: str | None = Query(default=None),
         service: GmailSyncService = Depends(get_gmail_sync_service),
-    ) -> GmailCallbackResponse:
-        return gmail_oauth_callback(code=code, error=error, service=service)
+    ) -> RedirectResponse:
+        """Browser-facing OAuth callback: exchanges the code then redirects to the frontend."""
+        if error:
+            return _frontend_redirect(f"?gmail_error={error}")
+        if not code:
+            return _frontend_redirect("?gmail_error=missing_code")
+        try:
+            service.handle_oauth_callback(code=code)
+        except Exception:
+            return _frontend_redirect("?gmail_error=exchange_failed")
+        return _frontend_redirect("?gmail_connected=1")
 
     @application.get("/health", tags=["Health"])
     def health_check() -> dict[str, str]:

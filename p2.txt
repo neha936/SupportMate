@@ -1,0 +1,199 @@
+# SupportMate AI — Phase 2: Gmail Integration
+
+I am building **SupportMate AI**, an AI-powered customer support copilot.
+
+Phase 1 is already completed. It includes a FastAPI backend, SQLite database, SQLAlchemy 2.0 models, and APIs for customers, tickets, messages, and dashboard statistics.
+
+Now implement **Phase 2: Gmail Integration** by extending the existing backend.
+
+## Important instructions
+
+- First inspect the complete existing backend structure and code.
+- Understand the Phase 1 database models, schemas, repositories, and services.
+- Reuse and extend existing code. Do not rewrite Phase 1.
+- Use Python and FastAPI only.
+- Do not use Node.js, TypeScript, Express, Prisma, or Docker.
+- Keep the implementation modular, secure, and beginner-friendly.
+- Do not implement AI, Gemini, LangChain, Mem0, RAG, or automatic AI replies in this phase.
+
+## 1. Gmail API integration
+
+Integrate Gmail using the official Google Gmail API.
+
+Use:
+- `google-api-python-client`
+- `google-auth`
+- `google-auth-oauthlib`
+- `google-auth-httplib2`
+
+Implement a Gmail client module responsible for:
+- Authenticating with Gmail using OAuth 2.0.
+- Reading emails from the connected Gmail account.
+- Fetching email subject, sender, recipient, body, date, message ID, and thread ID.
+- Supporting plain-text and HTML email bodies.
+- Handling unread and already-processed emails.
+- Handling Gmail API errors and expired credentials properly.
+
+Use the minimum required Gmail permissions. Initially, use read-only access for email synchronization.
+
+## 2. OAuth authentication
+
+Create Gmail OAuth endpoints:
+
+- `GET /api/v1/gmail/auth-url`
+  - Generate and return the Google OAuth authorization URL.
+
+- `GET /api/v1/gmail/callback`
+  - Handle Google's OAuth callback.
+  - Exchange the authorization code for tokens.
+  - Save credentials securely for local development.
+
+- `GET /api/v1/gmail/status`
+  - Return whether Gmail is connected.
+  - Return the connected account email if available.
+
+- `POST /api/v1/gmail/disconnect`
+  - Disconnect the Gmail integration and remove stored credentials.
+
+Use environment variables for Google OAuth client configuration.
+
+Never hardcode credentials, client secrets, or tokens in source code. Do not expose access tokens or refresh tokens through API responses.
+
+## 3. Gmail email synchronization
+
+Create a Gmail synchronization service.
+
+Implement:
+
+- Fetch recent emails from Gmail.
+- Allow configurable email search queries.
+- Initially fetch emails from the inbox.
+- Extract the sender's email address and display name.
+- Extract the subject and email body.
+- Store Gmail message ID and Gmail thread ID.
+- Store the received email as a customer message.
+- Create a new customer if the sender does not already exist.
+- Create a new support ticket for a new customer email.
+- Attach the email message to the corresponding ticket.
+- Update existing tickets when a reply arrives in an already-known Gmail thread.
+
+Avoid creating duplicate customers, tickets, or messages.
+
+Use Gmail's unique message ID to identify already-synchronized emails. Add a database field or model if necessary, using a proper migration or a clearly documented local-development schema update.
+
+## 4. Gmail synchronization APIs
+
+Create these endpoints:
+
+- `POST /api/v1/gmail/sync`
+  - Manually trigger email synchronization.
+  - Return the number of emails fetched, tickets created, messages added, and duplicates skipped.
+
+- `GET /api/v1/gmail/status`
+  - Return Gmail connection and synchronization status.
+
+- `GET /api/v1/gmail/sync-history`
+  - Return recent synchronization history, including start time, completion time, and result counts.
+
+Make sure the sync endpoint does not create duplicate records if called multiple times.
+
+## 5. Background synchronization
+
+Create a simple background email synchronization worker.
+
+For the first version:
+- Use a lightweight polling approach.
+- Make the polling interval configurable through environment variables.
+- Keep the worker separate from API route logic.
+- Handle errors without crashing the entire FastAPI application.
+- Ensure the worker does not run multiple overlapping sync jobs.
+
+Do not implement Google Cloud Pub/Sub or Gmail push notifications yet. They can be added in a later phase.
+
+## 6. Database changes
+
+Extend the existing database models only where required.
+
+Potential additions:
+- Gmail message ID on the message model.
+- Gmail thread ID on the ticket or message model.
+- Gmail connection information.
+- Synchronization history.
+
+Use SQLAlchemy 2.0 style and follow the existing repository and service patterns.
+
+Do not store OAuth credentials in plain text in the database. For local development, use a secure token file excluded from Git, or an appropriate encrypted credential-storage approach.
+
+## 7. Configuration
+
+Update `.env.example` with the required configuration variables, such as:
+
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `GOOGLE_REDIRECT_URI`
+- `GMAIL_SYNC_INTERVAL_SECONDS`
+
+Use the existing configuration system. Do not create a second configuration system.
+
+Update `.gitignore` to exclude:
+- OAuth token files
+- Google client secret files
+- `.env`
+- Local database files
+- Other sensitive Gmail credentials
+
+## 8. Testing
+
+Add tests for:
+
+- Gmail email parsing.
+- Sender and subject extraction.
+- Plain-text and HTML body extraction.
+- Creating a customer from an email.
+- Creating a ticket from a new email.
+- Adding a reply to an existing Gmail thread.
+- Duplicate Gmail message detection.
+- Gmail API error handling.
+- Sync endpoint response.
+- Sync history.
+
+Use mocked Gmail API responses. Tests must not require real Gmail credentials or access a real Gmail account.
+
+Keep all existing Phase 1 tests passing.
+
+## 9. Documentation
+
+Update the README with:
+
+- Gmail integration overview.
+- How to create a Google Cloud project.
+- How to enable the Gmail API.
+- How to configure OAuth consent screen.
+- How to create OAuth credentials.
+- How to configure the redirect URI.
+- How to set environment variables.
+- How to connect Gmail locally.
+- How to manually synchronize emails.
+- How to run tests.
+
+## 10. Expected result
+
+After implementation, I should be able to:
+
+1. Start the FastAPI backend.
+2. Open the Gmail authorization URL.
+3. Connect my dedicated test Gmail account.
+4. Send an email to that Gmail account.
+5. Trigger Gmail synchronization.
+6. See a new customer, ticket, and message created in the database.
+7. See replies in the same Gmail thread added to the existing ticket.
+8. Trigger synchronization again without creating duplicates.
+
+Before finishing:
+- Run all Phase 1 and Phase 2 tests.
+- Fix any failing tests.
+- Check imports and application startup.
+- Verify the Gmail integration works with mocked API responses.
+- Summarize files created or modified, setup steps, API endpoints, and any remaining manual Google Cloud configuration.
+
+Do not start Phase 3 or implement AI reply generation yet.

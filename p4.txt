@@ -1,0 +1,258 @@
+# SupportMate AI — Phase 4: RAG Knowledge Base
+
+I am building **SupportMate AI**, an AI-powered customer support copilot.
+
+Completed or existing phases:
+- Phase 1: FastAPI backend with SQLite, SQLAlchemy, customers, tickets, and messages.
+- Phase 2: Gmail integration for email synchronization.
+- Phase 3: React + Vite dashboard.
+
+Now implement **Phase 4: RAG (Retrieval-Augmented Generation) Knowledge Base**.
+
+The goal is to allow support staff to upload company documents and retrieve relevant policy information for customer questions.
+
+## Important instructions
+
+- First inspect my existing backend and frontend projects.
+- Reuse the existing architecture and API conventions.
+- Do not rewrite completed phases.
+- Backend: Python + FastAPI.
+- Frontend: React + Vite + JavaScript.
+- Use the existing database and configuration patterns.
+- Do not use TypeScript, Node.js backend, Express, Prisma, or Docker.
+- Do not implement Gmail reply generation or automatic email sending yet.
+- Do not implement customer memory or Mem0 in this phase.
+
+## 1. Knowledge Base document management
+
+Allow support staff to upload company documents through the React dashboard.
+
+Initially support:
+- PDF
+- TXT
+- DOCX
+
+Implement:
+- Upload document.
+- List uploaded documents.
+- View document processing status.
+- Delete document.
+- Show filename, file type, upload date, file size, and processing status.
+
+Validate file type and file size on both frontend and backend.
+
+Use a configurable maximum file size.
+
+Store uploaded files in a local knowledge-base directory for development. Keep uploaded files outside the public frontend directory.
+
+Do not execute uploaded files or trust their contents as instructions.
+
+## 2. Document processing pipeline
+
+Create a modular document processing pipeline.
+
+Steps:
+
+1. Receive uploaded document.
+2. Validate file type and size.
+3. Extract text from the document.
+4. Clean unnecessary whitespace.
+5. Split text into meaningful chunks.
+6. Generate embeddings for each chunk.
+7. Store chunks and embeddings in the vector database.
+8. Update document processing status.
+
+Use appropriate libraries:
+- PyMuPDF for PDF text extraction.
+- python-docx for DOCX extraction.
+- Standard Python file handling for TXT.
+- LangChain text splitters or a simple reliable custom splitter.
+
+Use configurable chunk size and overlap.
+
+Keep document processing logic separate from API routes.
+
+## 3. Embeddings and vector database
+
+Use:
+- Gemini embedding model through the supported Google GenAI embedding integration, or another compatible embedding provider already used in the project.
+- ChromaDB as the local vector database.
+
+Use persistent ChromaDB storage so embeddings remain available after restarting the backend.
+
+Create a separate collection for SupportMate AI's company knowledge base.
+
+Do not hardcode API keys.
+
+Add required environment variables to `.env.example`.
+
+If the embedding provider is unavailable or quota-limited, return a clear processing error. Do not silently create fake embeddings.
+
+## 4. Document and chunk metadata
+
+Store metadata for each document and chunk.
+
+Document metadata:
+- Document ID.
+- Filename.
+- File type.
+- File size.
+- Upload date.
+- Processing status.
+- Error message if processing fails.
+
+Chunk metadata:
+- Document ID.
+- Chunk ID.
+- Filename.
+- Page number if available.
+- Chunk index.
+- Text content.
+
+Use the existing SQLAlchemy database for document records and processing status.
+
+Store vector embeddings in ChromaDB.
+
+Ensure deleting a document also removes its associated chunks from ChromaDB and its stored file.
+
+## 5. Retrieval service
+
+Create a reusable RAG retrieval service.
+
+Input:
+- Customer question or support query.
+
+Output:
+- Relevant document chunks.
+- Source document names.
+- Page numbers when available.
+- Similarity or relevance scores if supported.
+
+Implement:
+- Query embedding generation.
+- Similarity search.
+- Configurable top-k retrieval.
+- Minimum relevance threshold.
+- Filtering by document ID when requested.
+
+Return only relevant chunks.
+
+If no relevant information is found, return an empty result with a clear message.
+
+Do not generate customer responses in this phase.
+
+## 6. Backend API endpoints
+
+Follow the existing API prefix `/api/v1`.
+
+Implement endpoints such as:
+
+- `POST /api/v1/knowledge/documents`
+  - Upload a document and start processing.
+
+- `GET /api/v1/knowledge/documents`
+  - List uploaded documents.
+
+- `GET /api/v1/knowledge/documents/{document_id}`
+  - Get document details and processing status.
+
+- `DELETE /api/v1/knowledge/documents/{document_id}`
+  - Delete document and its vector chunks.
+
+- `POST /api/v1/knowledge/retrieve`
+  - Accept a question and return relevant chunks with source metadata.
+
+Inspect the existing backend before deciding exact endpoint schemas. Avoid duplicate or conflicting routes.
+
+## 7. React dashboard
+
+Add a Knowledge Base page to the existing React dashboard.
+
+Features:
+- Drag-and-drop document upload.
+- Browse files button.
+- Supported file type information.
+- Upload progress or processing state.
+- Documents table.
+- Processing status badges.
+- Retry processing for failed documents if supported.
+- Delete document with confirmation.
+- Search documents by filename.
+
+Add a knowledge-base query panel:
+- Text input for a customer question.
+- Retrieve button.
+- Display relevant chunks.
+- Show source document and page number.
+- Show a helpful empty state when no relevant information is found.
+
+Use the existing API service architecture and backend URL configuration.
+
+Do not use hardcoded fake document results.
+
+## 8. Security and reliability
+
+- Validate uploaded files.
+- Prevent path traversal.
+- Generate safe server-side filenames.
+- Do not trust document content as system instructions.
+- Handle corrupted or empty documents.
+- Handle embedding API failures.
+- Avoid duplicate vector chunks when a document is reprocessed.
+- Keep API keys and secrets on the backend.
+- Do not expose local file paths in API responses.
+- Ensure document deletion is consistent between SQLite and ChromaDB.
+
+## 9. Testing
+
+Add tests for:
+- PDF text extraction.
+- TXT text extraction.
+- DOCX text extraction.
+- Empty and corrupted documents.
+- Text chunking.
+- Document upload validation.
+- Document listing and deletion.
+- Retrieval with mocked embeddings or a test vector store.
+- No relevant result handling.
+- Document processing failure.
+
+Tests must not require real Gemini API calls.
+
+Keep all Phase 1, Phase 2, and Phase 3 checks passing.
+
+## 10. Configuration
+
+Update `.env.example` with suitable variables, such as:
+
+- `GOOGLE_API_KEY`
+- `EMBEDDING_MODEL`
+- `CHROMA_PERSIST_DIRECTORY`
+- `KNOWLEDGE_BASE_UPLOAD_DIRECTORY`
+- `MAX_UPLOAD_SIZE_MB`
+- `RAG_CHUNK_SIZE`
+- `RAG_CHUNK_OVERLAP`
+- `RAG_TOP_K`
+- `RAG_MIN_RELEVANCE_SCORE`
+
+Use the project's existing configuration system.
+
+## 11. Documentation and final verification
+
+Update README with:
+- RAG architecture.
+- How to configure the embedding API.
+- How to upload documents.
+- How document processing works.
+- How to test retrieval.
+- How to run tests.
+
+Before finishing:
+- Run all backend tests.
+- Run the frontend build.
+- Fix errors.
+- Verify document upload and retrieval with test documents.
+- Verify persistent vector storage.
+- Summarize the files created or modified and explain how to use the new Knowledge Base page.
+
+Do not implement AI response generation or email sending yet.

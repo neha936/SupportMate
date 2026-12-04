@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   CheckCircle2,
   Mail,
@@ -26,6 +27,7 @@ export default function GmailIntegration() {
   const [syncing, setSyncing] = useState(false)
   const [disconnecting, setDisconnecting] = useState(false)
   const [showDisconnect, setShowDisconnect] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -47,6 +49,23 @@ export default function GmailIntegration() {
   useEffect(() => {
     loadData()
   }, [loadData])
+
+  // Handle post-OAuth redirect params from the backend callback
+  useEffect(() => {
+    if (searchParams.get('gmail_connected')) {
+      toast('Gmail connected successfully.', 'success')
+      const next = new URLSearchParams(searchParams)
+      next.delete('gmail_connected')
+      setSearchParams(next, { replace: true })
+      loadData()
+    } else if (searchParams.get('gmail_error')) {
+      toast(`Gmail connection failed: ${searchParams.get('gmail_error')}`, 'error')
+      const next = new URLSearchParams(searchParams)
+      next.delete('gmail_error')
+      setSearchParams(next, { replace: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
 
   async function handleConnect() {
     setConnecting(true)

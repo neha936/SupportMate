@@ -97,11 +97,10 @@ def test_gmail_oauth_flow_and_status_do_not_expose_tokens(
     assert disc_resp.json()["connected"] is False
     assert fake.has_credentials() is False
 
-    # Alias callback route (/auth/google/callback) also connects cleanly
-    alias_cb_resp = client.get("/auth/google/callback?code=valid_code")
-    assert alias_cb_resp.status_code == 200
-    assert alias_cb_resp.json()["connected"] is True
-    assert alias_cb_resp.json()["email"] == "support@company.com"
+    # Alias callback route (/auth/google/callback) redirects to the frontend
+    alias_cb_resp = client.get("/auth/google/callback?code=valid_code", follow_redirects=False)
+    assert alias_cb_resp.status_code == 302
+    assert "/gmail?gmail_connected=1" in alias_cb_resp.headers["location"]
 
 
 def test_sync_creates_customer_ticket_and_handles_thread_replies_and_duplicates(

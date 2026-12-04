@@ -1,0 +1,238 @@
+# SupportMate AI — Phase 6: Human Approval & Gmail Reply Sending
+
+I am building SupportMate AI, an AI-powered customer support copilot.
+
+Existing phases:
+- Phase 1: FastAPI backend, database, customers, tickets, and messages.
+- Phase 2: Gmail integration and email synchronization.
+- Phase 3: React + Vite dashboard.
+- Phase 4: RAG knowledge base with document upload and retrieval.
+- Phase 5: AI support agent with intent classification, RAG, tool calling, and reply drafts.
+
+Now implement **Phase 6: Human Approval and Gmail Reply Sending**.
+
+The goal is to allow a support agent to review an AI-generated draft, edit it, approve it, and send it to the customer through Gmail.
+
+## Important instructions
+
+- First inspect the existing backend and frontend projects.
+- Reuse the existing Gmail integration, AI draft models, ticket models, and React dashboard.
+- Do not rewrite completed phases.
+- Backend: Python + FastAPI.
+- Frontend: React + Vite + JavaScript.
+- Use the existing database and configuration system.
+- Do not use TypeScript, Node.js backend, Express, Prisma, or Docker.
+- Sending must always require an explicit human action.
+- Never send a draft automatically.
+
+## 1. Draft approval workflow
+
+Implement a clear draft lifecycle:
+
+- `pending_review`
+- `edited`
+- `approved`
+- `sending`
+- `sent`
+- `failed`
+- `rejected`
+
+The workflow should be:
+
+1. AI generates a draft.
+2. Support agent reviews the draft.
+3. Agent edits the draft if required.
+4. Agent approves the draft.
+5. Agent clicks Send Reply.
+6. Backend validates the draft and sends it through Gmail.
+7. Backend saves the send result and updates the ticket.
+
+Do not allow rejected drafts to be sent.
+
+Do not allow a draft that has already been sent to be sent again.
+
+## 2. Draft editing and approval APIs
+
+Extend the existing AI draft APIs.
+
+Implement or update:
+
+- `GET /api/v1/ai/drafts/{draft_id}`
+  - Return draft content, status, ticket details, and available actions.
+
+- `PATCH /api/v1/ai/drafts/{draft_id}`
+  - Allow editing draft text.
+  - Save the edited content.
+  - Update draft status appropriately.
+
+- `POST /api/v1/ai/drafts/{draft_id}/approve`
+  - Approve the draft.
+  - Record approval timestamp.
+  - Only allow approval when the draft is valid and not already sent or rejected.
+
+- `POST /api/v1/ai/drafts/{draft_id}/reject`
+  - Reject the draft.
+  - Record rejection timestamp.
+  - Require an optional rejection reason.
+
+Inspect the existing routes and avoid duplicate endpoints.
+
+## 3. Gmail reply sending
+
+Use the existing Gmail integration and official Gmail API.
+
+Create or extend the Gmail sender service.
+
+It must:
+- Send a reply to the original customer email address.
+- Use the original Gmail thread ID.
+- Include the original Gmail message ID in reply headers when available.
+- Preserve the email subject, using `Re:` only when appropriate.
+- Send the reply in the same Gmail thread.
+- Handle Gmail API errors.
+- Return the sent Gmail message ID and thread ID.
+
+Use the Gmail API's correct MIME email format and threading fields.
+
+Do not create a new unrelated email thread when replying to a customer.
+
+## 4. Send reply API
+
+Implement:
+
+`POST /api/v1/ai/drafts/{draft_id}/send`
+
+The endpoint must:
+
+1. Load the draft and associated ticket.
+2. Verify the draft is approved.
+3. Verify the draft has not already been sent.
+4. Verify the ticket has a valid Gmail thread and recipient.
+5. Verify Gmail is connected.
+6. Mark the draft as `sending`.
+7. Send the email through Gmail.
+8. Save the sent message ID and thread ID.
+9. Add the sent reply to the ticket's message history.
+10. Mark the draft as `sent`.
+11. Return a clear success response.
+
+If sending fails:
+- Mark the draft as `failed`.
+- Store a safe error message.
+- Allow a controlled retry.
+- Do not create duplicate support messages.
+
+## 5. Prevent duplicate sending
+
+Implement safe duplicate-send protection.
+
+Requirements:
+- Do not send drafts already marked `sent`.
+- Prevent two simultaneous send requests for the same draft.
+- Use a database transaction or equivalent concurrency-safe approach.
+- Store Gmail's sent message ID.
+- Handle uncertain results carefully if Gmail accepted the email but the backend timed out.
+
+Do not blindly retry an uncertain send operation.
+
+If the result is uncertain, provide a safe status check or reconciliation method before retrying.
+
+## 6. React dashboard changes
+
+Update the existing Ticket Details and AI Copilot panel.
+
+Add:
+- Editable draft text area.
+- Save Changes button.
+- Approve Draft button.
+- Reject Draft button.
+- Send Reply button.
+- Sending/loading state.
+- Success and failure messages.
+- Sent status and sent timestamp.
+- Confirmation dialog before sending.
+
+The Send Reply button must:
+- Be disabled until the draft is approved.
+- Be disabled while sending.
+- Be disabled after successful sending.
+- Require explicit user confirmation.
+
+After a successful send:
+- Refresh the ticket conversation.
+- Display the sent reply in the conversation timeline.
+- Update the draft status.
+- Show the Gmail message/thread information where useful.
+
+Never show a success message before the backend confirms the send.
+
+## 7. Database updates
+
+Extend the existing AI draft and message models only where needed.
+
+Store:
+- Draft status.
+- Approved timestamp.
+- Rejected timestamp.
+- Sent timestamp.
+- Sent Gmail message ID.
+- Gmail thread ID.
+- Safe send error details.
+- Retry or reconciliation status if required.
+
+Use SQLAlchemy 2.0 and the existing repository/service patterns.
+
+Ensure sent replies are not duplicated in the ticket message history.
+
+## 8. Security and validation
+
+- Validate draft content before sending.
+- Validate recipient email address.
+- Do not allow the frontend to specify arbitrary recipients.
+- Use the recipient associated with the ticket's original customer email.
+- Do not expose Gmail access or refresh tokens.
+- Do not expose raw stack traces.
+- Require explicit approval and send confirmation.
+- Never allow the AI agent to invoke the send endpoint autonomously.
+- Do not send emails to arbitrary addresses supplied by the LLM.
+
+## 9. Testing
+
+Add tests for:
+- Editing a draft.
+- Approving a draft.
+- Rejecting a draft.
+- Sending an approved draft.
+- Sending an unapproved draft.
+- Sending an already-sent draft.
+- Gmail disconnected.
+- Missing Gmail thread ID.
+- Gmail API failure.
+- Duplicate send requests.
+- Sent message added to ticket history.
+- Safe handling of uncertain send results.
+
+Use mocked Gmail API responses. Tests must not send real emails.
+
+Keep all existing Phase 1–5 tests passing.
+
+## 10. Final verification
+
+Before finishing:
+- Run all backend tests.
+- Run the frontend build.
+- Fix all errors.
+- Test the approval and send workflow with mocked Gmail responses.
+- Verify that a reply uses the original Gmail thread.
+- Verify that no email is sent without explicit human approval.
+- Verify duplicate-send protection.
+
+At the end, summarize:
+1. Files created or modified.
+2. Draft lifecycle.
+3. New API endpoints.
+4. How to approve and send a reply.
+5. How to test Gmail sending safely.
+6. Any remaining Gmail OAuth permissions or setup requirements.
+
+Do not implement additional features beyond Phase 6.
