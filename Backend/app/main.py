@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -41,13 +42,20 @@ def create_app() -> FastAPI:
     register_exception_handlers(application)
     application.include_router(api_router, prefix=settings.api_v1_prefix)
 
+    # Allowed origins: explicit CORS_ORIGINS list plus the FRONTEND_URL origin,
+    # so the deployed frontend is always permitted even if CORS_ORIGINS is unset.
+    cors_origins = {
+        origin.strip()
+        for origin in settings.cors_origins.split(",")
+        if origin.strip()
+    }
+    frontend_origin = urlparse(settings.frontend_url)._replace(path="", params="", query="", fragment="").geturl().rstrip("/")
+    if frontend_origin:
+        cors_origins.add(frontend_origin)
+
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            origin.strip()
-            for origin in settings.cors_origins.split(",")
-            if origin.strip()
-        ],
+        allow_origins=sorted(cors_origins),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
