@@ -23,3 +23,5 @@ client_secrets.json
 *.db
 *.sqlite
 *.sqlite3
+
+p*.txt
