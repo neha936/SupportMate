@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +27,7 @@ class Settings(BaseSettings):
 
     # Knowledge Base / RAG settings
     google_api_key: str = ""
+    gemini_api_key: str = ""  # alias accepted for GOOGLE_API_KEY
     embedding_model: str = "gemini-embedding-001"
     chromadb_persist_directory: str = "./data/chromadb"
     knowledge_base_upload_directory: str = "./data/knowledge_base"
@@ -37,6 +39,16 @@ class Settings(BaseSettings):
 
     # AI Support Agent settings
     gemini_model: str = "gemini-3.5-flash-lite"
+
+    @field_validator("gemini_model", mode="after")
+    @classmethod
+    def _reject_deprecated_gemini_models(cls, v: str) -> str:
+        if "gemini-2.5-flash" in v or "gemini-2.0-flash" in v:
+            import logging
+            logging.getLogger(__name__).warning(
+                "Deprecated GEMINI_MODEL '%s' overridden to 'gemini-3.5-flash-lite'", v)
+            return "gemini-3.5-flash-lite"
+        return v
     ai_request_timeout_seconds: int = 30
     ai_max_tool_iterations: int = 3
     ai_confidence_threshold: float = 0.6
