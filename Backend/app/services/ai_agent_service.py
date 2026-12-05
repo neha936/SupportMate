@@ -79,11 +79,17 @@ class AIAgentService:
 
         intent = self.classify_intent(query)
 
-        # RAG retrieval (untrusted reference data)
-        rag = self.knowledge.retrieve(question=query or ticket.subject,
-                                      top_k=settings.rag_top_k)
+        # RAG retrieval (untrusted reference data) — degrade gracefully if the
+        # vector store/embeddings are unavailable (e.g. empty ephemeral disk).
+        try:
+            rag = self.knowledge.retrieve(question=query or ticket.subject,
+                                          top_k=settings.rag_top_k)
+            rag_chunks = rag.results
+        except Exception as exc:
+            logger.warning("RAG retrieval failed; continuing without KB context: %s", exc)
+            rag_chunks = []
         sources = [{"filename": r.filename, "page_number": r.page_number,
-                    "chunk_id": r.chunk_id, "score": r.score} for r in rag.results]
+                    "chunk_id": r.chunk_id, "score": r.score} for r in rag_chunks]
 
         # Controlled tool-calling loop (max iterations, whitelisted tools only)
         tool_results: list[dict] = []
@@ -103,7 +109,7 @@ class AIAgentService:
                 tool_log.append(entry)
 
         reply = self._generate_reply(ticket, customer, history, latest, intent,
-                                     rag.results, tool_results)
+                                     rag_chunks, tool_results)
         draft = AIDraft(
             ticket_id=ticket_id,
             reply_text=reply,

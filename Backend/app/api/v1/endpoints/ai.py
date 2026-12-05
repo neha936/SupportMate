@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, status
@@ -23,6 +24,8 @@ from app.services.ai_agent_service import AIAgentService
 from app.services.draft_send_service import DraftSendService
 from app.services.knowledge_service import KnowledgeService
 from app.services.settings_service import auto_reply_enabled, set_auto_reply_enabled
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ai", tags=["AI Support Agent"])
 
@@ -69,6 +72,28 @@ def _send_service(
     return DraftSendService(db, gmail_client=gmail_client)
 
 
+@router.get("/health")
+def ai_health(db: Session = Depends(get_db_session)):
+    """Diagnostics for demo warm-up: DB, Gemini key, active models, sync state."""
+    from sqlalchemy import text
+    from app.config import settings
+
+    checks = {"database": "ok", "gemini_api_key": bool(settings.google_api_key)}
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception as exc:
+        checks["database"] = f"error: {exc}"
+    return {
+        "status": "ok" if checks["database"] == "ok" and checks["gemini_api_key"] else "degraded",
+        "checks": checks,
+        "gemini_model": settings.gemini_model,
+        "embedding_model": settings.embedding_model,
+        "auto_reply_enabled": auto_reply_enabled(db),
+        "background_sync": settings.gmail_background_sync_enabled,
+        "sync_interval_seconds": settings.gmail_sync_interval_seconds,
+    }
+
+
 @router.post("/tickets/{ticket_id}/draft", response_model=DraftGenerateResponse,
              status_code=status.HTTP_201_CREATED)
 def generate_draft(ticket_id: int, agent: AIAgentService = Depends(_agent)):
@@ -77,7 +102,10 @@ def generate_draft(ticket_id: int, agent: AIAgentService = Depends(_agent)):
     except NotFoundError:
         raise
     except Exception as exc:
-        # Store a useful error state without leaking stack traces
+        # Log the full traceback server-side, surface a short actionable detail
+        # to the client, and store a visible error state on the draft record.
+        logger.exception("Draft generation failed for ticket %s", ticket_id)
+        detail = str(exc)[:300] or exc.__class__.__name__
         repo = AIDraftRepository(agent.db)
         error_draft = repo.create(
             ticket_id=ticket_id,
@@ -86,9 +114,10 @@ def generate_draft(ticket_id: int, agent: AIAgentService = Depends(_agent)):
             intent_confidence=0.0,
             summary="Draft generation failed.",
             status=AIDraftStatus.PENDING_REVIEW,
-            error_message="AI draft generation failed. Please try again or handle manually.",
+            error_message=f"AI draft generation failed: {detail}",
         )
-        return DraftGenerateResponse(draft=_to_response(error_draft))
+        return DraftGenerateResponse(draft=_to_response(error_draft),
+                                     error_detail=detail)
     return DraftGenerateResponse(
         draft=_to_response(draft),
         intent=meta["intent"],

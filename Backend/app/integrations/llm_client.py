@@ -1,8 +1,18 @@
 import json
+import logging
 from typing import Any
 
 from app.config import settings
 from app.core.exceptions import AppException
+
+logger = logging.getLogger(__name__)
+
+# Fallback chain tried (in order) when the primary model returns 404/429.
+MODEL_FALLBACKS = [
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-flash-latest",
+]
 
 
 class LLMError(AppException):
@@ -37,18 +47,31 @@ class GeminiLLMClient:
         config: dict[str, Any] = {"temperature": temperature}
         if system_instruction:
             config["system_instruction"] = system_instruction
-        try:
-            response = client.models.generate_content(
-                model=self.model,
-                contents=prompt,
-                config=config,
-            )
-        except Exception as exc:
-            raise LLMError(f"Gemini request failed: {exc}") from exc
-        text = getattr(response, "text", None)
-        if not text:
-            raise LLMError("Gemini returned an empty response.")
-        return text
+
+        # Try primary model first, then fallbacks on 404 (model retired) / 429 (quota).
+        candidates = [self.model] + [m for m in MODEL_FALLBACKS if m != self.model]
+        last_exc: Exception | None = None
+        for model in candidates:
+            try:
+                response = client.models.generate_content(
+                    model=model,
+                    contents=prompt,
+                    config=config,
+                )
+                text = getattr(response, "text", None)
+                if not text:
+                    raise LLMError("Gemini returned an empty response.")
+                return text
+            except LLMError:
+                raise
+            except Exception as exc:
+                last_exc = exc
+                msg = str(exc)
+                if "404" in msg or "429" in msg or "NOT_FOUND" in msg or "RESOURCE_EXHAUSTED" in msg:
+                    logger.warning("Gemini model %s failed (%s); trying fallback", model, msg[:200])
+                    continue
+                raise LLMError(f"Gemini request failed: {exc}") from exc
+        raise LLMError(f"Gemini request failed on all models {candidates}: {last_exc}") from last_exc
 
     def generate_json(self, prompt: str, system_instruction: str | None = None) -> dict:
         """Generate a JSON object response; validates it parses as a dict."""

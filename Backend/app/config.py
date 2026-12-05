@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     rag_min_relevance_score: float = 0.0
 
     # AI Support Agent settings
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     ai_request_timeout_seconds: int = 30
     ai_max_tool_iterations: int = 3
     ai_confidence_threshold: float = 0.6

@@ -64,6 +64,7 @@ class DraftGenerateResponse(BaseModel):
     intent: IntentClassification | None = None
     rag_sources: list[dict] = []
     tool_results: list[dict] = []
+    error_detail: str | None = None
 
 
 class ReviewQueueItem(BaseModel):
