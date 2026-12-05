@@ -44,6 +44,17 @@ class KnowledgeService:
         self.embeddings = embedding_service or EmbeddingService()
         self.vector_store = vector_store or VectorStore()
 
+    def _sync_collection_for_backend(self) -> None:
+        """Keep the ChromaDB collection aligned with the active embedding
+        backend so vector dimensions never mix (3072-dim Gemini vs 768-dim local)."""
+        expected = (VectorStore.LOCAL_COLLECTION_NAME
+                    if getattr(self.embeddings, "backend", "gemini") == "local"
+                    else VectorStore.COLLECTION_NAME)
+        if getattr(self.vector_store, "collection_name", expected) != expected:
+            self.vector_store.collection_name = expected
+            if hasattr(self.vector_store, "_collection"):
+                self.vector_store._collection = None  # force re-resolve
+
     # ------------------------------------------------------------------
     # Upload
     # ------------------------------------------------------------------
@@ -151,7 +162,9 @@ class KnowledgeService:
                 raise DocumentProcessingError(
                     "The document could not be split into chunks."
                 )
+            self._sync_collection_for_backend()
             embeddings = self.embeddings.embed_texts([chunk.text for chunk in chunks])
+            self._sync_collection_for_backend()  # backend may have flipped to local
             self.vector_store.delete_by_document(document.id)
             self.vector_store.upsert_chunks(
                 document.id,
@@ -196,7 +209,9 @@ class KnowledgeService:
         if document_id is not None:
             self.get_document(document_id)
         effective_top_k = top_k or settings.rag_top_k
+        self._sync_collection_for_backend()
         query_embedding = self.embeddings.embed_query(question)
+        self._sync_collection_for_backend()  # backend may have flipped to local
         raw_results = self.vector_store.query(
             query_embedding,
             top_k=effective_top_k,

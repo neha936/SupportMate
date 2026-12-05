@@ -15,13 +15,16 @@ class VectorStore:
     """Persistent ChromaDB wrapper for knowledge-base chunk embeddings."""
 
     COLLECTION_NAME = "supportmate_knowledge"
+    LOCAL_COLLECTION_NAME = "supportmate_knowledge_local"
 
-    def __init__(self, persist_directory: str | None = None) -> None:
+    def __init__(self, persist_directory: str | None = None,
+                 collection_name: str | None = None) -> None:
         self.persist_directory = (
             settings.chromadb_persist_directory
             if persist_directory is None
             else persist_directory
         )
+        self.collection_name = collection_name or self.COLLECTION_NAME
         self._client: Any | None = None
         self._collection: Any | None = None
 
@@ -35,7 +38,7 @@ class VectorStore:
                 ) from exc
             self._client = chromadb.PersistentClient(path=self.persist_directory)
             self._collection = self._client.get_or_create_collection(
-                name=self.COLLECTION_NAME,
+                name=self.collection_name,
                 metadata={"hnsw:space": "cosine"},
             )
         return self._collection
