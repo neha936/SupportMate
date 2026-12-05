@@ -148,7 +148,7 @@ export default function Settings() {
             </div>
           </dl>
           <p className="mt-4 text-xs text-slate-400">
-            Configure the backend URL via <code className="rounded bg-night-750 px-1">VITE_API_BASE_URL</code> in{' '}
+            Configure the backend URL via <code className="rounded bg-night-750 px-1">VITE_BACKEND_URL</code> in{' '}
             <code className="rounded bg-night-750 px-1">.env</code>.
           </p>
         </section>

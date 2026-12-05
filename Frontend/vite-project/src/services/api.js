@@ -1,7 +1,17 @@
 import axios from 'axios'
 
 function resolveBaseUrl() {
-  const raw = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '')
+  // Production: VITE_BACKEND_URL is the backend origin (e.g. https://api.onrender.com).
+  // Legacy: VITE_API_BASE_URL may be a full base URL ending in /api/v1.
+  // localhost fallback is only for local dev — never in production builds.
+  const envUrl =
+    import.meta.env.VITE_BACKEND_URL ||
+    import.meta.env.VITE_API_BASE_URL ||
+    (import.meta.env.DEV ? 'http://localhost:8000' : '')
+  if (!envUrl) {
+    throw new Error('VITE_BACKEND_URL is not configured for this build.')
+  }
+  const raw = envUrl.replace(/\/+$/, '')
   // Accept either the bare origin or a full base URL ending in /api/v1
   return raw.endsWith('/api/v1') ? raw : `${raw}/api/v1`
 }
